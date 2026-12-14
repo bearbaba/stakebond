@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STAKEBOND — Validator Conduct Bonds Adjudicated by Consensus</title>
+<meta name="description" content="A validator posts a GEN bond against sealed staking conduct rules; challengers dispute breaches with evidence and GenLayer validator consensus decides the slash.">
+<style>
+:root{--bg:#0b1220;--card:#111c30;--line:#24365a;--txt:#f1f5f9;--mut:#94a3b8;--acc:#38bdf8;--org:#f97316;--grn:#22c55e;--red:#f87171;--yel:#facc15}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.55}
+.wrap{max-width:1020px;margin:0 auto;padding:28px 18px 56px}
+.hero{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.hero img{width:132px;height:132px;border-radius:18px;border:1px solid var(--line)}
+h1{margin:0;font-size:2.1rem;letter-spacing:.02em}.sub{color:var(--acc);margin:4px 0 8px;font-weight:600}
+.lede{color:#cbd5e1;max-width:660px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:22px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card b{font-size:1.45rem;display:block}.card span{color:var(--mut);font-size:.9rem}
+h2{margin:32px 0 10px;font-size:1.25rem}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:.92rem;vertical-align:top}
+th{background:#0f1a2e;color:#cbd5e1}.ok{color:var(--grn);font-weight:700}.blk{color:var(--red);font-weight:700}.ver{color:var(--org);font-weight:700}
+a{color:var(--acc);word-break:break-all}code{background:#0f1a2e;padding:2px 6px;border-radius:6px;font-size:.87em;word-break:break-all}
+pre{background:#0f1a2e;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;font-size:.88rem}
+.note{border-left:4px solid var(--org);background:#1a1409;padding:12px 14px;border-radius:0 12px 12px 0;color:#fde68a}
+footer{color:var(--mut);font-size:.88rem;margin-top:34px}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.step{cursor:pointer;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:8px 14px;font-size:.92rem}
+.step.on{border-color:var(--acc);color:var(--acc);font-weight:700}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+input[type=range]{width:100%;accent-color:var(--org)}
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:640px){.calc{grid-template-columns:1fr}}
+.big{font-size:1.6rem;font-weight:800}
+.filters button{cursor:pointer;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:6px 12px;margin-right:8px}
+.filters button.on{border-color:var(--acc);color:var(--acc);font-weight:700}
+.quote{border-left:3px solid var(--yel);padding:6px 12px;color:#fde68a;background:#141a08;border-radius:0 8px 8px 0}
+canvas{width:100%;height:260px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <img src="logo.png" alt="STAKEBOND logo">
+    <div>
+      <h1>STAKEBOND</h1>
+      <p class="sub">Validator Conduct Bonds, Adjudicated by GenLayer Consensus</p>
+      <p class="lede">A validator posts a GEN bond against sealed staking conduct rules — no priming while offline, perform scheduled duties, no double-signing. Anyone can dispute a breach with evidence; validator LLMs re-derive the verdict from the same sealed rules and evidence, and the slash settles on-chain only when they agree.</p>
+    </div>
+  </div>
+
+  <div class="grid" id="stats"></div>
+
+  <h2>How a bond dispute flows</h2>
+  <div class="steps" id="steps"></div>
+  <div class="panel" id="stepPanel"></div>
+
+  <h2>Slash calculator — deterministic settlement</h2>
+  <div class="panel calc">
+    <div>
+      <label>Held bond (GEN): <b id="bondOut">0.05</b></label>
+      <input type="range" id="bond" min="1" max="100" value="5">
+      <label>Consensus slash (bps): <b id="bpsOut">2500</b> (<span id="pctOut">25%</span>)</label>
+      <input type="range" id="bps" min="0" max="10000" step="50" value="2500">
+      <p style="color:var(--mut)">UPHELD slashes exactly the requested bps, PARTIAL strictly between 0 and requested, REJECTED slashes 0 — enforced in deterministic code, not by the LLM.</p>
+    </div>
+    <div>
+      <div>Paid to challenger</div><div class="big" style="color:var(--org)" id="slashOut">—</div>
+      <div>Remaining held</div><div class="big" style="color:var(--grn)" id="heldOut">—</div>
+      <code>slash = held × slash_bps // 10000</code>
+    </div>
+  </div>
+
+  <h2>Live Studionet demo — conservation chart</h2>
+  <canvas id="chart" width="980" height="260"></canvas>
+  <p style="color:var(--mut)" id="chartNote"></p>
+
+  <h2>Consensus verdicts (verbatim-grounded)</h2>
+  <div class="grid" id="verdicts" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"></div>
+
+  <h2>Transaction explorer</h2>
+  <div class="filters" id="filters">
+    <button data-f="all" class="on">All</button><button data-f="verdict">Verdicts</button><button data-f="negative">Negative proofs</button><button data-f="flow">Flow</button>
+  </div>
+  <table style="margin-top:12px"><thead><tr><th>Step</th><th>Transaction</th><th>Result</th></tr></thead><tbody id="txs"></tbody></table>
+
+  <h2>Use it</h2>
+  <pre id="usage">Loading…</pre>
+
+  <div class="note" id="scope"></div>
+  <footer id="foot"></footer>
+</div>
+<script>
+const EXPLORER="https://explorer-studio.genlayer.com";
+const STEPS=[
+ ["1 · Register","Operator seals the validator's conduct rules, exact bond and defense window under an on-chain snapshot hash. Rules cannot be edited afterwards."],
+ ["2 · Post bond","The registered validator address posts exactly the registered bond in test GEN. The contract holds it in escrow; conservation held + slashed + returned = bond is asserted on every money write."],
+ ["3 · File claim","Any challenger except the validator cites a verbatim rule clause, a requested slash in basis points (1–10000) and an evidence brief. A clause that is not verbatim in the sealed rules is rejected deterministically."],
+ ["4 · Defend","The validator (or operator on its behalf) submits a defense brief, revisable until adjudication. If the defense window passes with no defense, adjudication may proceed without one."],
+ ["5 · Adjudicate","Validator LLMs judge claim + evidence + defense against the sealed rules. They must agree on (outcome, slash_bps); the quote must appear verbatim in the record and the clause verbatim in the rules."],
+ ["6 · Settle & withdraw","Slash is paid to the challenger in the same transaction with zero-before-transfer accounting. A rejected claim locks that challenger + validator + clause fingerprint against re-filing. After closure with no open claims, the validator withdraws the remainder exactly once."]];
+const stepsEl=document.getElementById('steps'),panel=document.getElementById('stepPanel');
+STEPS.forEach((s,i)=>{const b=document.createElement('button');b.className='step'+(i?'':' on');b.textContent=s[0];
+ b.onclick=()=>{document.querySelectorAll('.step').forEach(x=>x.classList.remove('on'));b.classList.add('on');panel.innerHTML='<b>'+s[0]+'</b><p>'+s[1]+'</p>';};stepsEl.appendChild(b);});
+panel.innerHTML='<b>'+STEPS[0][0]+'</b><p>'+STEPS[0][1]+'</p>';
+
+function calc(){const bond=+document.getElementById('bond').value/100,bps=+document.getElementById('bps').value;
+ document.getElementById('bondOut').textContent=bond.toFixed(2);
+ document.getElementById('bpsOut').textContent=bps;document.getElementById('pctOut').textContent=(bps/100)+'%';
+ const slash=bond*bps/10000;
+ document.getElementById('slashOut').textContent=slash.toFixed(4)+' GEN';
+ document.getElementById('heldOut').textContent=(bond-slash).toFixed(4)+' GEN';}
+document.getElementById('bond').oninput=calc;document.getElementById('bps').oninput=calc;calc();
+
+fetch('data.json').then(r=>r.json()).then(D=>{
+ document.getElementById('stats').innerHTML=D.stats.map(s=>'<div class="card"><b>'+s[0]+'</b><span>'+s[1]+'</span></div>').join('');
+ document.getElementById('verdicts').innerHTML=D.verdicts.map(v=>
+  '<div class="card"><b style="color:'+(v.outcome==='REJECTED'?'var(--grn)':'var(--org)')+'">'+v.outcome+' · '+v.slash_bps+' bps</b>'+
+  '<span>'+v.title+'</span><p class="quote">“'+v.quote+'”</p><p style="color:var(--mut)">Clause: “'+v.clause+'”</p>'+
+  '<p>'+v.reason+'</p><p>Slash paid: <b style="display:inline;font-size:1rem">'+v.slash_gen+' GEN</b> · <a href="'+EXPLORER+'/tx/'+v.tx+'">adjudicate tx</a></p></div>').join('');
+ const tbody=document.getElementById('txs');
+ function render(f){tbody.innerHTML=D.txs.filter(t=>f==='all'||t.kind===f).map(t=>
+  '<tr><td>'+t.label+'</td><td><a href="'+EXPLORER+'/tx/'+t.tx+'">'+t.tx.slice(0,18)+'…</a></td><td class="'+(t.kind==='negative'?'blk':t.kind==='verdict'?'ver':'ok')+'">'+t.result+'</td></tr>').join('');}
+ render('all');
+ document.querySelectorAll('#filters button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#filters button').forEach(x=>x.classList.remove('on'));b.classList.add('on');render(b.dataset.f);});
+ document.getElementById('usage').textContent=D.usage;
+ document.getElementById('scope').textContent=D.scope;
+ document.getElementById('foot').innerHTML='Contract <a href="'+EXPLORER+'/address/'+D.contract+'">'+D.contract+'</a> · Repo <a href="'+D.repo+'">'+D.repo+'</a> · Studionet test GEN only, not audited.';
+ // conservation stacked bars
+ const c=document.getElementById('chart'),x=c.getContext('2d');
+ const max=Math.max(...D.conservation.map(v=>v.bond));
+ D.conservation.forEach((v,i)=>{const y=50+i*95,w=640*v.bond/max;
+  x.fillStyle='#f1f5f9';x.font='bold 20px system-ui';x.fillText(v.id+' — bond '+v.bond+' GEN',30,y-14);
+  let cx=30;const seg=[[v.slashed,'#f97316','slashed '+v.slashed],[v.returned,'#22c55e','returned '+v.returned],[v.held,'#38bdf8','held '+v.held]];
+  seg.forEach(s=>{const sw=w*s[0]/v.bond;if(sw>0){x.fillStyle=s[1];x.fillRect(cx,y,sw,38);cx+=sw;}});
+  x.font='17px system-ui';let lx=30;seg.forEach(s=>{if(s[0]>0){x.fillStyle=s[1];x.fillText('■ '+s[2]+' GEN',lx,y+66);lx+=230;}});});
+ document.getElementById('chartNote').textContent=D.conservation_note;
+});
+</script>
+</body>
+</html>
