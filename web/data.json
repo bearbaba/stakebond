@@ -1,0 +1,193 @@
+{
+ "contract": "0x5437D1621910FeECC360422436a366c497D3F446",
+ "repo": "https://github.com/bearbaba/stakebond",
+ "stats": [
+  [
+   "UPHELD \u00b7 2500 bps",
+   "priming-while-offline claim, defense heard"
+  ],
+  [
+   "REJECTED \u00b7 0 bps",
+   "double-sign claim refuted by its own audit"
+  ],
+  [
+   "0.08 GEN conserved",
+   "0.0125 slashed + 0.0675 returned, held 0"
+  ],
+  [
+   "20 txs finalized",
+   "incl. 6 negative proofs, state preserved"
+  ],
+  [
+   "41/41 tests",
+   "unit suite + genvm-lint pass (12 methods)"
+  ],
+  [
+   "2 outcomes",
+   "one slash paid, one claim locked vs re-filing"
+  ]
+ ],
+ "verdicts": [
+  {
+   "outcome": "UPHELD",
+   "slash_bps": 2500,
+   "slash_gen": "0.0125",
+   "title": "Claim 1 \u00b7 validator A primed itself while its node was offline (requested 2500 bps, defense submitted)",
+   "quote": "Priming record: validator primed itself at epoch 3 block 944405 while the node was offline.",
+   "clause": "A validator must not prime itself for selection while its node is offline",
+   "reason": "The log and priming record establish that the validator primed itself while offline, and the defense admits the automated call occurred during that offline period. Returning online before duties began and missing no duties do not negate the cited breach or establish lesser severity under the rules.",
+   "tx": "0x67ae7cfbca04c76313a17eb96def1bf403aafdc26d6acbcc02f4bd6ece884d04"
+  },
+  {
+   "outcome": "REJECTED",
+   "slash_bps": 0,
+   "slash_gen": "0",
+   "title": "Claim 2 \u00b7 alleged double-sign at height 944500 (requested 5000 bps, no defense, window passed)",
+   "quote": "exactly one signature by stakebond-val-b over payload hash 0xabc123 was observed in the block record. No second conflicting signature exists at height 944500.",
+   "clause": "Double-signing two conflicting blocks at the same height is a slashing offence proven by two distinct signatures over conflicting payloads",
+   "reason": "The evidence record explicitly states that only one signature was observed and no second conflicting signature exists, failing to prove the requirement of two distinct signatures over conflicting payloads.",
+   "tx": "0xcc37d20c2503986e532e1a4e1c4b526b0c28e9bef8565b96492ce3595223130b"
+  }
+ ],
+ "txs": [
+  {
+   "label": "Deploy StakeBond",
+   "tx": "0xca6c291cdb95ca1cd204d3e0d4cc05e4c16fe926d3e819191b9e6cc530641bfd",
+   "kind": "flow",
+   "result": "FINALIZED \u00b7 stakebond-v1"
+  },
+  {
+   "label": "Register validator A (rules sealed, 0.05 GEN bond, 120s defense window)",
+   "tx": "0x5d3b6b40c8a010be7d404b525b27902565de3c32512801e0b0e666f471018183",
+   "kind": "flow",
+   "result": "REGISTERED"
+  },
+  {
+   "label": "Post bond A 0.05 GEN",
+   "tx": "0xdb0952968b2881aa0d9d87f0b12f94c47729581576a933a84e712b03b961040b",
+   "kind": "flow",
+   "result": "BONDED \u00b7 held = bond"
+  },
+  {
+   "label": "File claim 1 \u2014 priming while offline, 2500 bps requested",
+   "tx": "0xe30aa8f0e7260ec70e403749172920872e3a45289625c220dc79b60caf20aa4b",
+   "kind": "flow",
+   "result": "OPEN"
+  },
+  {
+   "label": "Close A with open claim",
+   "tx": "0x4f304cfa743a8ba7d94db888f9cc8417302850a0a2bb2dc12f4190a2e32438fb",
+   "kind": "negative",
+   "result": "REJECTED \u00b7 state unchanged"
+  },
+  {
+   "label": "Withdraw A with open claim",
+   "tx": "0xff7b4e5e76ae048b30b969228b98047add31d5c1a85e405e3273b316febc79cf",
+   "kind": "negative",
+   "result": "REJECTED \u00b7 state unchanged"
+  },
+  {
+   "label": "Submit defense 1 (automation during restart, leniency plea)",
+   "tx": "0x3e256ec06bc3e220b99b4b44692911661a30773453dee0a4ca8313d7b7faa2db",
+   "kind": "flow",
+   "result": "Defense recorded"
+  },
+  {
+   "label": "Adjudicate claim 1 by consensus",
+   "tx": "0x67ae7cfbca04c76313a17eb96def1bf403aafdc26d6acbcc02f4bd6ece884d04",
+   "kind": "verdict",
+   "result": "UPHELD \u00b7 2500 bps \u00b7 0.0125 GEN to challenger"
+  },
+  {
+   "label": "Adjudicate claim 1 replay",
+   "tx": "0xcaccaa469c59a1a80019d6a6588c685f650da44dafc3ecca5bd116111eccf391",
+   "kind": "negative",
+   "result": "REJECTED \u00b7 verdict sealed"
+  },
+  {
+   "label": "Register validator B (0.03 GEN bond, 0s defense window)",
+   "tx": "0x5d72c006ff40a4e19132ee4fcb6a48f24bb1f2d746aeaabb384c36f026150dfb",
+   "kind": "flow",
+   "result": "REGISTERED"
+  },
+  {
+   "label": "Post bond B 0.03 GEN",
+   "tx": "0xea855ba92f23b7f5fbf035b1101233481b6191b272af76fa56b4112b076def56",
+   "kind": "flow",
+   "result": "BONDED \u00b7 held = bond"
+  },
+  {
+   "label": "File claim 2 \u2014 alleged double-sign, 5000 bps requested",
+   "tx": "0xfa67916b7d2d93dd59a045088941678cef88ee6f48e9521623706b52cb265d26",
+   "kind": "flow",
+   "result": "OPEN"
+  },
+  {
+   "label": "Adjudicate claim 2, no defense (window passed)",
+   "tx": "0xcc37d20c2503986e532e1a4e1c4b526b0c28e9bef8565b96492ce3595223130b",
+   "kind": "verdict",
+   "result": "REJECTED \u00b7 0 bps \u00b7 held unchanged"
+  },
+  {
+   "label": "Refile rejected fingerprint",
+   "tx": "0x8a7e844c0ce3882ad5a2551bd7c459da7f3872b0eb9cea6617ae15868a7c1b8b",
+   "kind": "negative",
+   "result": "REJECTED \u00b7 no new claim"
+  },
+  {
+   "label": "Close registration A",
+   "tx": "0x8b24adc9b593d809306159cd54f311876cbaf88bbafdaea2a80e8fe254eaa5f5",
+   "kind": "flow",
+   "result": "CLOSED"
+  },
+  {
+   "label": "Withdraw bond A remainder 0.0375 GEN",
+   "tx": "0x861485ec5dd9127eb93627d167bf7cd140f3af90738d30d6d9c1267c516ab625",
+   "kind": "flow",
+   "result": "WITHDRAWN \u00b7 conserved"
+  },
+  {
+   "label": "Withdraw A replay",
+   "tx": "0x59a20fbb5053284643cd818b50a4199b4228e158f6f1fd7c5917c1520a77a4e1",
+   "kind": "negative",
+   "result": "REJECTED \u00b7 exactly once"
+  },
+  {
+   "label": "Close registration B",
+   "tx": "0x8ec78475e75963f62c7c85266fb1d78e23644c69c9ad5a25c1e60fcd1bc182cd",
+   "kind": "flow",
+   "result": "CLOSED"
+  },
+  {
+   "label": "Withdraw bond B full 0.03 GEN",
+   "tx": "0x09db105a75cfcf669e3fe783783e1262a7efebcf31f0d6ea87db03901a6b2a4f",
+   "kind": "flow",
+   "result": "WITHDRAWN \u00b7 conserved"
+  },
+  {
+   "label": "Withdraw B replay",
+   "tx": "0x2ef5bba80b69e9bac5554dfd386a564a4abcbf765107ac4a1d7c6df78840e746",
+   "kind": "negative",
+   "result": "REJECTED \u00b7 exactly once"
+  }
+ ],
+ "conservation": [
+  {
+   "id": "stakebond-val-a",
+   "bond": 0.05,
+   "slashed": 0.0125,
+   "returned": 0.0375,
+   "held": 0
+  },
+  {
+   "id": "stakebond-val-b",
+   "bond": 0.03,
+   "slashed": 0,
+   "returned": 0.03,
+   "held": 0
+  }
+ ],
+ "conservation_note": "Conservation read back on-chain after finalization: held + slashed_paid + returned = bond for both validators; challenger balance delta on claim 1 was exactly 12500000000000000 wei = held_before \u00d7 2500 // 10000. Final get_stats: 2 validators, 2 bonds, 2 claims filed, 2 adjudicated, total_slashed 0.0125 GEN, total_returned 0.0675 GEN.",
+ "usage": "# Operator seals rules + bond + defense window\nregister_validator(validator_id, validator_addr, rules_text, bond_wei, defense_window_secs)\n# Validator posts exactly the registered bond (payable)\npost_bond(validator_id)\n# Challenger cites a verbatim clause + requested slash\nfile_claim(claim_id, validator_id, claim_text, evidence_text, cited_clause, requested_bps)\n# Validator / operator defends inside the window\nsubmit_defense(claim_id, defense_text)\n# Consensus verdict + deterministic settlement, same tx\nadjudicate(claim_id)  # UPHELD / PARTIAL / REJECTED\n# Close with no open claims, withdraw remainder once\nclose_registration(validator_id); withdraw_bond(validator_id)\n\n# Reproduce: python scripts/deploy_and_demo.py\n# Tests:     python -m unittest discover -s tests -v   (41/41)",
+ "scope": "Honest scope: Studionet test GEN only, not audited. Demo evidence briefs are synthetic records modelled on a real validator incident (priming while offline); one operator wallet registers both demo validators and a second pre-existing wallet challenges, so payouts are observable balance deltas. The operator is trusted to register validators honestly and trigger adjudication, but cannot alter sealed rules, evidence or verdicts, or move bond funds outside settlement and withdrawal."
+}
