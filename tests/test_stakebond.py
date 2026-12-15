@@ -19,7 +19,7 @@ import stub_genlayer
 stub_genlayer.install()
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contracts"))
 
-from StakeBond import StakeBond
+from StakeBond import StakeBond, _validate_candidate
 
 OPERATOR = "0x00000000000000000000000000000000000000aa"
 VALIDATOR = "0x00000000000000000000000000000000000000bb"
@@ -416,6 +416,61 @@ class StakeBondTest(unittest.TestCase):
         with self.assertRaises(Exception):
             self.bond.adjudicate("claim-1")
         self.assertEqual(self.claim()["status"], "OPEN")
+
+    def test_leader_fabricated_quote_rejected_despite_agreed_outcome(self):
+        # Steward attack: leader candidate has the independently agreed
+        # outcome/bps but a quote absent from the filed record. Validators
+        # must reject it deterministically; nothing persists or settles.
+        self.bonded()
+        self.file()
+        self.defend()
+        bad = dict(UPHELD, quote="the validator confessed to priming while offline")
+        stub_genlayer.script_leader_candidate(payload(bad))
+        stub_genlayer.script_llm(payload(UPHELD))  # independent validator run agrees
+        stub_genlayer.set_sender(OPERATOR)
+        with self.assertRaises(Exception):
+            self.bond.adjudicate("claim-1")
+        self.assertEqual(self.claim()["status"], "OPEN")
+        self.assertEqual(self.bond.get_verdict("claim-1"), "")
+        self.assertEqual(self.validator()["held"], BOND)
+        self.assertEqual(self.validator()["slashed_paid"], 0)
+        self.assertEqual(self.validator()["open_claims"], 1)
+        self.assertEqual(stub_genlayer.RUNTIME.transfers, [])
+        stats = json.loads(self.bond.get_stats())
+        self.assertEqual(stats["claims_adjudicated"], 0)
+        self.assertEqual(stats["total_slashed_wei"], 0)
+
+    def test_leader_wrong_clause_rejected_despite_agreed_outcome(self):
+        # Clause is verbatim in the sealed rules but is not the clause
+        # filed with this claim: still rejected, no settlement.
+        self.bonded()
+        self.file()
+        self.defend()
+        bad = dict(UPHELD, clause=CLAUSE_DOUBLE)
+        stub_genlayer.script_leader_candidate(payload(bad))
+        stub_genlayer.script_llm(payload(UPHELD))  # independent validator run agrees
+        stub_genlayer.set_sender(OPERATOR)
+        with self.assertRaises(Exception):
+            self.bond.adjudicate("claim-1")
+        self.assertEqual(self.claim()["status"], "OPEN")
+        self.assertEqual(self.bond.get_verdict("claim-1"), "")
+        self.assertEqual(self.validator()["held"], BOND)
+        self.assertEqual(stub_genlayer.RUNTIME.transfers, [])
+
+    def test_validate_candidate_grounds_quote_and_filed_clause(self):
+        record = CLAIM1 + "\n" + EVIDENCE1 + "\n" + DEFENSE1
+        ok = _validate_candidate(payload(UPHELD), record, CLAUSE_PRIMING, 2500)
+        self.assertEqual(ok["quote"], UPHELD["quote"])
+        self.assertEqual(ok["clause"], CLAUSE_PRIMING)
+        for bad in (
+            dict(UPHELD, quote="a quote that was never filed"),
+            dict(UPHELD, quote=""),
+            dict(UPHELD, clause=CLAUSE_DOUBLE),
+            dict(UPHELD, clause="must not prime itself"),  # substring, not filed clause
+            dict(UPHELD, clause=""),
+        ):
+            with self.assertRaises(Exception):
+                _validate_candidate(payload(bad), record, CLAUSE_PRIMING, 2500)
 
     def test_validator_disagreement_leaves_claim_open(self):
         self.bonded()

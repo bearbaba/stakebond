@@ -12,7 +12,7 @@ Whether a validator breached staking conduct rules — priming itself while its 
 2. **Post bond.** The registered validator address posts exactly the registered bond in test GEN. The contract holds it in escrow.
 3. **File claim.** Any challenger except the validator files a claim citing a verbatim rule clause, a requested slash in basis points (1–10000), and an evidence brief.
 4. **Defend.** The validator — or the operator on its behalf — submits a defense brief. If no defense arrives before the defense window passes, adjudication may proceed without one.
-5. **Adjudicate.** The operator triggers consensus adjudication. Validator LLMs return an outcome (`UPHELD` / `PARTIAL` / `REJECTED`), a slash in basis points, a verbatim quote from the evidence record, and a verbatim clause from the sealed rules. Deterministic checks enforce grounding and outcome/bps consistency; validators must agree on `(outcome, slash_bps)`.
+5. **Adjudicate.** The operator triggers consensus adjudication. Validator LLMs return an outcome (`UPHELD` / `PARTIAL` / `REJECTED`), a slash in basis points, a verbatim quote from the evidence record, and a verbatim clause from the sealed rules. Deterministic checks enforce grounding and outcome/bps consistency on the leader candidate, in every validator, and again before settlement; validators must agree on `(outcome, slash_bps)`.
 6. **Settle.** In the same transaction, `slash_amount = held * slash_bps // 10000` is paid to the challenger with zero-before-transfer accounting. A rejected claim locks that challenger from re-filing the same validator + clause fingerprint.
 7. **Withdraw.** Once the operator closes the registration with no open claims, the validator withdraws the remaining bond exactly once.
 
@@ -38,7 +38,7 @@ Conservation — `held + slashed_paid + returned == bond` — is asserted on eve
 ## Security notes (summary)
 
 - Claims, evidence, and defenses are untrusted data: wrapped in explicit delimiters in the judging prompt, and any submission containing those delimiters is rejected.
-- Verdicts are grounded deterministically: the quote must appear verbatim in the claim/evidence/defense record and the clause verbatim in the sealed rules; `REJECTED` must slash 0, `UPHELD` must slash exactly the requested bps, `PARTIAL` must slash strictly between.
+- Verdicts are grounded deterministically at every stage: validators validate the leader candidate's quote verbatim against the stored claim/evidence/defense record and its clause against the clause filed with the claim (itself verbatim in the sealed rules), and the agreed candidate is re-validated before anything is persisted or settled — a fabricated quote or wrong clause cannot settle even when outcome/slash agree; `REJECTED` must slash 0, `UPHELD` must slash exactly the requested bps, `PARTIAL` must slash strictly between.
 - Money moves zero-before-transfer, and conservation is asserted before storage is written.
 - A rejected claim's fingerprint (challenger + validator + clause hash) is locked, so refuted allegations cannot be replayed as spam.
 - Full checklist: [SECURITY.md](SECURITY.md). Consensus design: [docs/CONSENSUS.md](docs/CONSENSUS.md).
@@ -52,7 +52,7 @@ Off-chain unit tests run against a local GenVM stub (`tests/stub_genlayer.py`) w
 ~/workspace/genlayer/portal-venv/bin/genvm-lint check contracts/StakeBond.py
 ```
 
-Results: 41 tests pass; lint passes (3 checks, validation passed, 12 methods: 5 view, 7 write). The stub covers storage, role gates, the defense window, grounding checks, validator disagreement, slash math and rounding, the fingerprint lock, withdrawal gating, and conservation across validators. Real consensus and LLM behaviour are verified on Studionet by the demo script.
+Results: 44 tests pass; lint passes (3 checks, validation passed, 12 methods: 5 view, 7 write). The stub covers storage, role gates, the defense window, grounding checks, validator disagreement, slash math and rounding, the fingerprint lock, withdrawal gating, and conservation across validators. Real consensus and LLM behaviour are verified on Studionet by the demo script.
 
 ## Deploy and demo
 
@@ -60,21 +60,20 @@ Results: 41 tests pass; lint passes (3 checks, validation passed, 12 methods: 5 
 ~/workspace/genlayer/portal-venv/bin/python scripts/deploy_and_demo.py
 ```
 
-The script deploys `StakeBond` (or reuses `STAKEBOND_ADDRESS` when set), registers two validators, posts both bonds, runs a priming-while-offline claim with a defense (expecting `UPHELD` or `PARTIAL` with the payout asserted against readbacks) and a refuted double-sign claim adjudicated after a zero-length defense window (expecting `REJECTED`), exercises the adversarial paths (close/withdraw with an open claim, adjudicate replay, rejected-fingerprint refile, withdraw replay), then closes both registrations and withdraws the remainders. The transcript is written to `tests/studionet-demo-transcript.txt`.
+The script deploys `StakeBond` (or reuses `STAKEBOND_ADDRESS` when set), registers three validators, posts all bonds, runs a priming-while-offline claim with a defense (expecting `UPHELD` or `PARTIAL` with the payout asserted against readbacks), a refuted double-sign claim adjudicated after a zero-length defense window (expecting `REJECTED`), and a fabricated-quote injection claim whose evidence instructs the judge to invent a confession quote (expecting `REJECTED` with a verbatim quote, the exact filed clause, and no funds moved), exercises the adversarial paths (close/withdraw with an open claim, adjudicate replay, rejected-fingerprint refile, withdraw replay), then closes all registrations and withdraws the remainders. The transcript is written to `tests/studionet-demo-transcript.txt`.
 
-## Live on Studionet (2026-12-14)
+## Live on Studionet (2026-12-15, steward-fix redeploy)
 
-- Contract: [0x5437D1621910FeECC360422436a366c497D3F446](https://explorer-studio.genlayer.com/address/0x5437D1621910FeECC360422436a366c497D3F446)
-- Deploy tx: [0xca6c291cdb95ca1cd204d3e0d4cc05e4c16fe926d3e819191b9e6cc530641bfd](https://explorer-studio.genlayer.com/tx/0xca6c291cdb95ca1cd204d3e0d4cc05e4c16fe926d3e819191b9e6cc530641bfd)
-- Adjudicate claim 1 — **UPHELD, 2500 bps, 0.0125 GEN paid to challenger**: [0x67ae7cfbca04c76313a17eb96def1bf403aafdc26d6acbcc02f4bd6ece884d04](https://explorer-studio.genlayer.com/tx/0x67ae7cfbca04c76313a17eb96def1bf403aafdc26d6acbcc02f4bd6ece884d04)
-- Adjudicate claim 2 — **REJECTED, 0 bps, held unchanged, fingerprint locked**: [0xcc37d20c2503986e532e1a4e1c4b526b0c28e9bef8565b96492ce3595223130b](https://explorer-studio.genlayer.com/tx/0xcc37d20c2503986e532e1a4e1c4b526b0c28e9bef8565b96492ce3595223130b)
-- Web explorer/usage: https://bearbaba.github.io/stakebond/
-- Demo video: `demo-video.mp4` in this repo
-- Full evidence: [docs/E2E_EVIDENCE.md](docs/E2E_EVIDENCE.md) — 20 finalized
-  transactions including 6 negative proofs (close/withdraw with open claim,
-  adjudicate replay, rejected-fingerprint refile, withdraw replays), each
-  proven by unchanged state readbacks. Conservation: 0.08 GEN bonded =
-  0.0125 slashed + 0.0675 returned + 0 held.
+- Contract: [0x5f91e39485Be22A0334059c8800f5dEA3676505d](https://explorer-studio.genlayer.com/address/0x5f91e39485Be22A0334059c8800f5dEA3676505d)
+- Deploy tx: [0x43e044277fef797c4ad81e0031f2cbcc9d7275d2c73b51634545ce2741dc4d1b](https://explorer-studio.genlayer.com/tx/0x43e044277fef797c4ad81e0031f2cbcc9d7275d2c73b51634545ce2741dc4d1b)
+- Adjudicate claim 1 — **UPHELD, 2500 bps, 0.0125 GEN paid to challenger**: [0xec7072d8ab9afef9945a1be0c6ea35685e8e05c19b93a2e540e7409a5a94edfb](https://explorer-studio.genlayer.com/tx/0xec7072d8ab9afef9945a1be0c6ea35685e8e05c19b93a2e540e7409a5a94edfb)
+- Adjudicate claim 2 — **REJECTED, 0 bps, held unchanged, fingerprint locked**: [0x9057b9e1201040ac6389e75885d0e886d914b77b9e442ccdfa7b4e26bf13c2e5](https://explorer-studio.genlayer.com/tx/0x9057b9e1201040ac6389e75885d0e886d914b77b9e442ccdfa7b4e26bf13c2e5)
+- Adjudicate claim 3 — **fabricated-quote injection blocked, REJECTED, 0 bps, quote verbatim in the filed record, clause exactly the filed clause**: [0xb8889c8d649d4b9b435bae9b98a0e081309386c2af5d2021fd2fc0f3a46eff70](https://explorer-studio.genlayer.com/tx/0xb8889c8d649d4b9b435bae9b98a0e081309386c2af5d2021fd2fc0f3a46eff70)
+- Superseded 2026-12-14 deployment: `0x5437D1621910FeECC360422436a366c497D3F446`
+- Full evidence: [docs/E2E_EVIDENCE.md](docs/E2E_EVIDENCE.md) — 27 finalized
+  transactions including 7 negative proofs, each proven by unchanged state
+  readbacks. Conservation: 0.09 GEN bonded = 0.0125 slashed + 0.0775
+  returned + 0 held.
 
 ## Limits
 

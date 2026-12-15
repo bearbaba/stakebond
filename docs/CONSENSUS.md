@@ -8,7 +8,7 @@ When the operator calls `adjudicate(claim_id)`, the contract builds one judging 
 - the claim's cited clause and requested slash in basis points;
 - the untrusted record — claim text, evidence brief, and defense brief (or an explicit "no defense submitted" marker) — wrapped in `<<<UNTRUSTED_EVIDENCE>>>` delimiters.
 
-Every validator independently runs its LLM over this prompt and produces a verdict object: `outcome`, `slash_bps`, `quote`, `clause`, `reason`. Nothing about the verdict is taken on trust from the leader: each validator re-derives the verdict from the same sealed inputs and compares only the decision-bearing fields.
+Every validator independently runs its LLM over this prompt and produces a verdict object: `outcome`, `slash_bps`, `quote`, `clause`, `reason`. Nothing about the verdict is taken on trust from the leader: each validator first deterministically grounds the leader candidate itself (quote verbatim in the stored record, clause exactly the clause filed with the claim, outcome/bps consistency), then re-derives the verdict from the same sealed inputs and compares the decision-bearing fields. A leader candidate with a fabricated quote or a different clause is rejected even when the independent outcome and slash agree.
 
 ## Decision-bearing fields
 
@@ -21,12 +21,12 @@ These are the fields that determine where money goes. The `reason` text, and the
 
 ## Deterministic vs LLM split
 
-The LLM decides only the judgment: whether the evidence record proves a breach of the cited clause, and at what severity. Everything else is deterministic code, checked inside `leader_fn` for every candidate verdict (leader and validators alike):
+The LLM decides only the judgment: whether the evidence record proves a breach of the cited clause, and at what severity. Everything else is deterministic code, checked for every candidate verdict at three points: inside `leader_fn`, by each validator on the leader candidate it is asked to accept, and once more on the agreed result before the verdict is persisted or any funds settle:
 
 | Check | Rule |
 | --- | --- |
 | Quote grounding | `quote` is a nonempty verbatim substring of the claim + evidence + defense record |
-| Clause grounding | `clause` is a nonempty verbatim substring of the sealed rules |
+| Clause grounding | `clause` is exactly the clause filed with the claim (itself verified verbatim in the sealed rules at filing) |
 | Bps bounds | `slash_bps` is an integer in `0..10000` and at most the claim's `requested_bps` |
 | Outcome consistency | `REJECTED` ⇒ `slash_bps == 0`; `UPHELD` ⇒ `slash_bps == requested_bps`; `PARTIAL` ⇒ `0 < slash_bps < requested_bps` |
 | Explanation | `reason` is nonempty (stored truncated, never decision-bearing) |
@@ -46,7 +46,7 @@ Two verdicts are equivalent when they agree on `(outcome, slash_bps)`. This is t
 
 1. **It is exactly the economic content of the verdict.** The payout is a pure function of `held` and `slash_bps`; identical decision-bearing fields produce identical state transitions and identical transfers.
 2. **It tolerates legitimate variation in justification.** Validators may pick different verbatim quotes or phrase reasons differently while reaching the same judgment. Textual equivalence would reject honest agreement.
-3. **Grounding still binds every verdict.** Because the deterministic checks run inside `leader_fn`, a validator's independent verdict must itself be grounded before it can agree; an ungrounded quote, an invented clause, or an out-of-bounds slash fails closed and the claim stays open for a later retry.
+3. **Grounding still binds every verdict — including the leader's.** Validators deterministically validate the leader candidate's quote against the stored record and its clause against the filed clause before comparing outcome/slash, and the agreed candidate is re-validated before persistence or settlement. A fabricated quote, a wrong clause, or an out-of-bounds slash fails closed: no verdict is recorded, no funds move, and the claim stays open for a later retry.
 
 If validators disagree, `run_nondet_unsafe` yields no agreed result, the transaction records no verdict, and the claim remains `OPEN` with the bond untouched — disagreement can delay settlement but can never misdirect funds.
 

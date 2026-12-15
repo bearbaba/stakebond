@@ -85,6 +85,7 @@ class _Runtime:
         self.llm_prompts = []
         self.contracts = {}
         self.transfers = []
+        self.leader_candidate_override = None
 
 
 RUNTIME = _Runtime()
@@ -105,10 +106,16 @@ class _VM:
 
     @staticmethod
     def run_nondet_unsafe(leader_fn, validator_fn):
-        try:
-            leader_result = Return(leader_fn())
-        except Exception as exc:
-            leader_result = _ErrorResult(exc)
+        if RUNTIME.leader_candidate_override is not None:
+            # Malicious-leader simulation: candidate proposed directly,
+            # bypassing the honest leader_fn entirely.
+            leader_result = Return(RUNTIME.leader_candidate_override)
+            RUNTIME.leader_candidate_override = None
+        else:
+            try:
+                leader_result = Return(leader_fn())
+            except Exception as exc:
+                leader_result = _ErrorResult(exc)
         if not validator_fn(leader_result):
             raise UserError("undetermined: validators disagreed")
         if isinstance(leader_result, _ErrorResult):
@@ -240,6 +247,11 @@ def set_now(unix_ts):
 
 def script_llm(*responses):
     RUNTIME.llm_responses.extend(responses)
+
+
+def script_leader_candidate(candidate):
+    """Propose `candidate` as the leader result, bypassing leader_fn."""
+    RUNTIME.leader_candidate_override = candidate
 
 
 def register(address, instance):

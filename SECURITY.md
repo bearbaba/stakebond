@@ -36,6 +36,9 @@ Each item maps to the unit test(s) in `tests/test_stakebond.py` that prove it ag
 
 - [ ] A quote that is not verbatim in the claim/evidence/defense record is rejected — `test_ungrounded_quote_rejected_by_leader`
 - [ ] A clause that is not verbatim in the sealed rules is rejected — `test_ungrounded_clause_rejected_by_leader`
+- [ ] A leader candidate with the agreed outcome/bps but a fabricated quote absent from the filed record is rejected by validators; nothing persists or settles — `test_leader_fabricated_quote_rejected_despite_agreed_outcome`
+- [ ] A leader candidate citing a different clause than the one filed with the claim is rejected despite agreed outcome/bps — `test_leader_wrong_clause_rejected_despite_agreed_outcome`
+- [ ] Candidate grounding (quote in stored record, clause exactly the filed clause) is enforced deterministically before persistence/settlement — `test_validate_candidate_grounds_quote_and_filed_clause`
 - [ ] Slash bps above the requested amount are rejected — `test_bps_above_requested_rejected`
 - [ ] Outcome/bps consistency is enforced (`REJECTED` ⇒ 0, `UPHELD` ⇒ requested, `PARTIAL` ⇒ strictly between) — `test_outcome_bps_inconsistency_rejected`
 - [ ] Validator disagreement on `(outcome, slash_bps)` leaves the claim open with funds untouched — `test_validator_disagreement_leaves_claim_open`

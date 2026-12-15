@@ -1,5 +1,21 @@
 # STAKEBOND — Portal Builder submission (Project)
 
+> **Steward-fix update 2026-12-15.** Validators now deterministically
+> validate the leader candidate's quote against the stored record and its
+> clause against the filed clause (exact match), and the agreed candidate
+> is re-validated before persistence or settlement; a fabricated quote or
+> wrong clause cannot settle even when outcome/slash agree. Malicious-leader
+> attack tests added (44/44 pass). Redeployed Studionet contract
+> `0x5f91e39485Be22A0334059c8800f5dEA3676505d`; demo 27 finalized txs:
+> UPHELD 2500 bps (tx `0xec7072d8ab9afef9945a1be0c6ea35685e8e05c19b93a2e540e7409a5a94edfb`),
+> REJECTED 0 bps (tx `0x9057b9e1201040ac6389e75885d0e886d914b77b9e442ccdfa7b4e26bf13c2e5`),
+> fabricated-quote injection REJECTED with verbatim quote and exact filed
+> clause, no funds moved (tx `0xb8889c8d649d4b9b435bae9b98a0e081309386c2af5d2021fd2fc0f3a46eff70`).
+> Conservation 0.09 = 0.0125 slashed + 0.0775 returned + 0 held. Evidence:
+> `docs/E2E_EVIDENCE.md`. The original 2026-12-14 submission text below is
+> kept for reference; contract/evidence links there are superseded by this
+> update.
+
 Account: bearcrypto2021 (participant #265). Deploy/demo signed by linked
 agent wallet `0x5ca25dEE4373049BC99767Ea64644FC97a2b9CF0`; challenger
 `0xFC9eD9C21195177759Ff17cf8B89E16C8599401b`. Studionet test GEN only.
